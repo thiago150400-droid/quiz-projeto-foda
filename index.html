@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuizVerse — Jogue e Crie Quizzes de Tudo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 12%, rgba(99, 102, 241, 0.20), transparent 40%),
+        radial-gradient(circle at 88% 14%, rgba(16, 185, 129, 0.16), transparent 42%),
+        linear-gradient(180deg, #090d16 0%, #05070d 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 20px 45px -18px rgba(0, 0, 0, 0.7);
+    }
+    .option-btn {
+      transition: transform 120ms ease, border-color 140ms ease, background-color 140ms ease;
+    }
+    .option-btn:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6">
+  <div class="max-w-6xl mx-auto flex flex-col gap-5">
+    <!-- Cabeçalho -->
+    <header class="glass rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500/30 to-emerald-500/25 border border-indigo-400/40 flex items-center justify-center text-2xl shadow-lg">
+          ⚡
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white">QuizVerse</h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">Criação Livre</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400">Quizzes de qualquer assunto • Crie, edite, compartilhe e desafie amigos</p>
+        </div>
+      </div>
+
+      <nav class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+        <button id="navExplore" type="button" class="flex-1 md:flex-initial px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition">
+          Explorar
+        </button>
+        <button id="navCreate" type="button" class="flex-1 md:flex-initial px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition">
+          + Criar Quiz
+        </button>
+        <button id="navImport" type="button" class="flex-1 md:flex-initial px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-semibold border border-slate-700 transition">
+          Importar JSON
+        </button>
+      </nav>
+    </header>
+
+    <!-- Toast / Mensagens -->
+    <div id="toast" class="hidden rounded-xl px-4 py-3 text-sm font-semibold border"></div>
+
+    <!-- VIEW 1: EXPLORAR -->
+    <section id="viewExplore" class="flex flex-col gap-4">
+      <div class="glass rounded-2xl p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <input id="searchInput" type="text" placeholder="Buscar quiz por título, tema ou tag..." class="flex-1 rounded-xl bg-slate-950/80 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <div class="flex gap-2">
+          <select id="categoryFilter" class="rounded-xl bg-slate-950/80 border border-slate-700 px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">Todas as categorias</option>
+          </select>
+          <select id="sourceFilter" class="rounded-xl bg-slate-950/80 border border-slate-700 px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">Todos</option>
+            <option value="mine">Meus quizzes</option>
+            <option value="builtin">Oficiais</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="quizGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- VIEW 2: CRIAR / EDITAR QUIZ -->
+    <section id="viewCreate" class="hidden glass rounded-2xl p-4 sm:p-6 flex flex-col gap-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+        <div>
+          <h2 id="builderTitle" class="text-xl font-black text-white">Criar Novo Quiz</h2>
+          <p class="text-xs text-slate-400">Adicione quantas perguntas quiser, defina o tempo e marque a resposta correta.</p>
+        </div>
+        <button id="cancelEditBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700">
+          Voltar para Explorar
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div class="md:col-span-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Título do Quiz *</label>
+          <input id="quizTitleInput" type="text" placeholder="Ex.: História do Futebol Brasileiro" class="w-full rounded-xl bg-slate-950/80 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Categoria</label>
+          <input id="quizCategoryInput" type="text" list="categorySuggestions" placeholder="Ex.: Esportes, Anime, Tech..." class="w-full rounded-xl bg-slate-950/80 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <datalist id="categorySuggestions">
+            <option value="Conhecimentos Gerais"></option>
+            <option value="Ciência & Espaço"></option>
+            <option value="Geografia"></option>
+            <option value="Cultura Pop"></option>
+            <option value="Tecnologia"></option>
+            <option value="Esportes"></option>
+          </datalist>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Tempo por pergunta (s)</label>
+          <input id="quizTimerInput" type="number" min="0" max="120" value="20" class="w-full rounded-xl bg-slate-950/80 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Descrição</label>
+        <textarea id="quizDescInput" rows="2" placeholder="Conte do que se trata esse quiz..." class="w-full rounded-xl bg-slate-950/80 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+      </div>
+
+      <div id="questionsContainer" class="flex flex-col gap-4"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+        <button id="addQuestionBtn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-sm font-bold border border-emerald-500/40">
+          + Adicionar Pergunta
+        </button>
+        <button id="saveQuizBtn" type="button" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black shadow-lg">
+          Salvar Quiz
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW 3: JOGAR QUIZ -->
+    <section id="viewPlay" class="hidden glass rounded-2xl p-4 sm:p-6 flex flex-col gap-5 max-w-3xl w-full mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span id="playCategoryBadge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">Categoria</span>
+          <h2 id="playQuizTitle" class="text-xl sm:text-2xl font-black text-white mt-1.5">Título</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <div id="timerPill" class="px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-sm font-extrabold text-amber-300">⏱ 20s</div>
+          <button id="exitPlayBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700">Sair</button>
+        </div>
+      </div>
+
+      <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+        <div id="progressBar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+      </div>
+
+      <div id="questionArea" class="flex flex-col gap-4">
+        <div class="flex items-center justify-between text-xs font-bold text-slate-400">
+          <span id="questionCounter">Pergunta 1 de 5</span>
+          <span id="liveScore">Pontos: 0</span>
+        </div>
+        <h3 id="questionText" class="text-lg sm:text-xl font-bold text-white leading-snug"></h3>
+        <div id="optionsList" class="grid grid-cols-1 gap-2.5"></div>
+        <div id="explanationBox" class="hidden rounded-xl p-3.5 text-sm border"></div>
+        <div class="flex justify-end">
+          <button id="nextQuestionBtn" type="button" class="hidden px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold">
+            Próxima pergunta →
+          </button>
+        </div>
+      </div>
+
+      <div id="resultArea" class="hidden text-center py-6 flex flex-col items-center gap-4">
+        <div class="text-5xl">🏆</div>
+        <h3 id="resultTitle" class="text-2xl font-black text-white">Mandou bem!</h3>
+        <p id="resultSummary" class="text-slate-300 text-sm sm:text-base"></p>
+        <div class="flex flex-wrap justify-center gap-2.5 mt-2">
+          <button id="retryQuizBtn" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Jogar novamente</button>
+          <button id="backToExploreBtn" type="button" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-semibold border border-slate-700">Ver outros quizzes</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODAL IMPORTAR / EXPORTAR JSON -->
+    <div id="importModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="glass rounded-2xl p-5 w-full max-w-lg flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-black text-white">Importar Quiz (JSON)</h3>
+          <button id="closeImportBtn" type="button" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+        </div>
+        <p class="text-xs text-slate-400">Cole aqui o JSON de um quiz exportado por você ou por um amigo.</p>
+        <textarea id="importJsonTextarea" rows="9" placeholder='{"title":"Meu Quiz","category":"Geral","timer":20,"questions":[...]}' class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-xs font-mono text-emerald-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        <div class="flex justify-end gap-2">
+          <button id="confirmImportBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold">Importar e Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BUILTIN_QUIZZES = [
+      {
+        id: 'builtin-geral',
+        title: 'Conhecimentos Gerais Relâmpago',
+        category: 'Conhecimentos Gerais',
+        description: 'Um mix rápido de ciência, geografia, história e cultura.',
+        timer: 20,
+        builtin: true,
+        questions: [
+          { q: 'Qual planeta do Sistema Solar tem o dia mais longo que o ano?', options: ['Vênus', 'Marte', 'Júpiter', 'Mercúrio'], correct: 0, tip: 'Vênus gira muito devagar em torno do próprio eixo.' },
+          { q: 'Em qual continente fica o Egito?', options: ['Ásia', 'África', 'Europa', 'Oriente Médio'], correct: 1, tip: 'A maior parte do Egito está no nordeste da África.' },
+          { q: 'Quem pintou "A Noite Estrelada"?', options: ['Claude Monet', 'Pablo Picasso', 'Vincent van Gogh', 'Salvador Dalí'], correct: 2, tip: 'Pintado em 1889 por Van Gogh.' },
+          { q: 'Qual é o elemento químico de símbolo Au?', options: ['Prata', 'Argônio', 'Ouro', 'Alumínio'], correct: 2, tip: 'Vem do latim aurum.' }
+        ]
+      },
+      {
+        id: 'builtin-tech',
+        title: 'Mundo da Tecnologia & Web',
+        category: 'Tecnologia',
+        description: 'Teste seus conhecimentos sobre internet, programação e hardware.',
+        timer: 18,
+        builtin: true,
+        questions: [
+          { q: 'O que significa a sigla HTTP?', options: ['HyperText Transfer Protocol', 'High Transfer Text Process', 'Hyperlink Terminal Tool', 'Host Transfer Type Program'], correct: 0, tip: 'Protocolo base para transferência de páginas na web.' },
+          { q: 'Qual linguagem roda nativamente nos navegadores?', options: ['Python', 'JavaScript', 'C#', 'Go'], correct: 1, tip: 'JavaScript é a linguagem padrão do frontend.' },
+          { q: 'O que é um repositório no Git?', options: ['Um monitor 4K', 'Um histórico de versões do projeto', 'Um cabo de rede', 'Um banco de imagens'], correct: 1, tip: 'Guarda arquivos e todo o histórico de commits.' }
+        ]
+      },
+      {
+        id: 'builtin-pop',
+        title: 'Cultura Pop & Jogos',
+        category: 'Cultura Pop',
+        description: 'Perguntas divertidas para quem acompanha filmes, séries e games.',
+        timer: 15,
+        builtin: true,
+        questions: [
+          { q: 'Qual estúdio criou o jogo Minecraft?', options: ['Valve', 'Mojang', 'Riot Games', 'Capcom'], correct: 1, tip: 'Criado originalmente por Markus Persson (Notch) e desenvolvido pela Mojang.' },
+          { q: 'Qual é a cor do sabre de luz de Mace Windu em Star Wars?', options: ['Azul', 'Verde', 'Roxo', 'Vermelho'], correct: 2, tip: 'Um dos poucos jedis com sabre roxo no cinema.' },
+          { q: 'Qual filme ganhou o Oscar de Melhor Filme em 2020?', options: ['1917', 'Coringa', 'Parasita', 'Era Uma Vez em Hollywood'], correct: 2, tip: 'Parasita fez história como o primeiro filme não falado em inglês a vencer.' }
+        ]
+      }
+    ];
+
+    // Estado em memória (e opcionalmente compartilhável via URL/JSON)
+    let customQuizzes = [];
+    let editingQuizId = null;
+    let draftQuestions = [];
+
+    // Estado da partida atual
+    let activeQuiz = null;
+    let qIndex = 0;
+    let score = 0;
+    let answered = false;
+    let timerId = null;
+    let timeLeft = 20;
+
+    function allQuizzes() {
+      return [...customQuizzes, ...BUILTIN_QUIZZES];
+    }
+
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'rounded-xl px-4 py-3 text-sm font-semibold border ' + (
+        type === 'error' ? 'bg-rose-500/15 border-rose-500/40 text-rose-200' :
+        type === 'success' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200' :
+        'bg-indigo-500/15 border-indigo-500/40 text-indigo-200'
+      );
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function switchView(view) {
+      stopTimer();
+      document.getElementById('viewExplore').classList.toggle('hidden', view !== 'explore');
+      document.getElementById('viewCreate').classList.toggle('hidden', view !== 'create');
+      document.getElementById('viewPlay').classList.toggle('hidden', view !== 'play');
+      if (view === 'explore') renderExplore();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderExplore() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const cat = document.getElementById('categoryFilter').value;
+      const src = document.getElementById('sourceFilter').value;
+
+      const quizzes = allQuizzes();
+      const categories = [...new Set(quizzes.map(q => q.category))];
+      const catSelect = document.getElementById('categoryFilter');
+      const prevCat = catSelect.value;
+      catSelect.innerHTML = '<option value="all">Todas as categorias</option>' +
+        categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if (categories.includes(prevCat)) catSelect.value = prevCat;
+
+      const filtered = quizzes.filter(q => {
+        const matchQuery = !query ||
+          q.title.toLowerCase().includes(query) ||
+          q.category.toLowerCase().includes(query) ||
+          (q.description || '').toLowerCase().includes(query);
+        const matchCat = cat === 'all' || q.category === cat;
+        const matchSrc = src === 'all' || (src === 'mine' && !q.builtin) || (src === 'builtin' && q.builtin);
+        return matchQuery && matchCat && matchSrc;
+      });
+
+      const grid = document.getElementById('quizGrid');
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="glass rounded-2xl p-8 text-center text-slate-400 col-span-full">Nenhum quiz encontrado. Crie o seu próprio clicando em <b>+ Criar Quiz</b>!</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map(q => `
+        <article class="glass rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">${escapeHtml(q.category)}</span>
+              <span class="text-[11px] font-semibold text-slate-400">${q.builtin ? 'Oficial' : 'Criado por você'}</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white">${escapeHtml(q.title)}</h3>
+            <p class="text-xs text-slate-400 line-clamp-2">${escapeHtml(q.description || 'Sem descrição.')}</p>
+          </div>
+          <div class="flex flex-col gap-2.5 pt-2 border-t border-slate-800/80">
+            <div class="flex items-center justify-between text-xs text-slate-400 font-medium">
+              <span>${q.questions.length} perguntas</span>
+              <span>${q.timer > 0 ? `⏱ ${q.timer}s/pergunta` : 'Sem tempo'}</span>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="startQuiz('${q.id}')" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition">
+                Jogar
+              </button>
+              ${!q.builtin ? `
+                <button type="button" onclick="editQuiz('${q.id}')" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700">Editar</button>
+                <button type="button" onclick="deleteQuiz('${q.id}')" class="py-2.5 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 text-xs font-semibold border border-rose-500/30">Excluir</button>
+              ` : ''}
+              <button type="button" onclick="exportQuizJson('${q.id}')" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-semibold border border-slate-700" title="Copiar JSON">
+                JSON
+              </button>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function openBuilder(quiz = null) {
+      editingQuizId = quiz ? quiz.id : null;
+      document.getElementById('builderTitle').textContent = quiz ? 'Editar Quiz' : 'Criar Novo Quiz';
+      document.getElementById('quizTitleInput').value = quiz ? quiz.title : '';
+      document.getElementById('quizCategoryInput').value = quiz ? quiz.category : 'Conhecimentos Gerais';
+      document.getElementById('quizTimerInput').value = quiz ? quiz.timer : 20;
+      document.getElementById('quizDescInput').value = quiz ? (quiz.description || '') : '';
+      draftQuestions = quiz
+        ? JSON.parse(JSON.stringify(quiz.questions))
+        : [{ q: '', options: ['', '', '', ''], correct: 0, tip: '' }];
+      renderDraftQuestions();
+      switchView('create');
+    }
+
+    function renderDraftQuestions() {
+      const container = document.getElementById('questionsContainer');
+      container.innerHTML = draftQuestions.map((item, idx) => `
+        <div class="rounded-2xl bg-slate-950/75 border border-slate-800 p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Pergunta ${idx + 1}</span>
+            ${draftQuestions.length > 1 ? `<button type="button" onclick="removeDraftQuestion(${idx})" class="text-xs font-semibold text-rose-400 hover:text-rose-300">Remover</button>` : ''}
+          </div>
+          <input type="text" value="${escapeHtml(item.q)}" oninput="draftQuestions[${idx}].q = this.value" placeholder="Digite a pergunta..." class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${item.options.map((opt, oIdx) => `
+              <label class="flex items-center gap-2 rounded-xl bg-slate-900 border ${item.correct === oIdx ? 'border-emerald-500' : 'border-slate-700'} px-3 py-2">
+                <input type="radio" name="correct-${idx}" ${item.correct === oIdx ? 'checked' : ''} onchange="setDraftCorrect(${idx}, ${oIdx})" class="accent-emerald-500" />
+                <input type="text" value="${escapeHtml(opt)}" oninput="draftQuestions[${idx}].options[${oIdx}] = this.value" placeholder="Opção ${oIdx + 1}" class="w-full bg-transparent text-sm text-white focus:outline-none" />
+              </label>
+            `).join('')}
+          </div>
+          <input type="text" value="${escapeHtml(item.tip || '')}" oninput="draftQuestions[${idx}].tip = this.value" placeholder="Explicação / curiosidade após responder (opcional)" class="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      `).join('');
+    }
+
+    window.setDraftCorrect = (qIdx, oIdx) => {
+      draftQuestions[qIdx].correct = oIdx;
+      renderDraftQuestions();
+    };
+    window.removeDraftQuestion = (idx) => {
+      draftQuestions.splice(idx, 1);
+      renderDraftQuestions();
+    };
+
+    document.getElementById('addQuestionBtn').onclick = () => {
+      draftQuestions.push({ q: '', options: ['', '', '', ''], correct: 0, tip: '' });
+      renderDraftQuestions();
+    };
+
+    document.getElementById('saveQuizBtn').onclick = () => {
+      const title = document.getElementById('quizTitleInput').value.trim();
+      const category = document.getElementById('quizCategoryInput').value.trim() || 'Geral';
+      const timer = Math.max(0, Math.min(120, Number(document.getElementById('quizTimerInput').value) || 0));
+      const description = document.getElementById('quizDescInput').value.trim();
+
+      if (!title) return showToast('Dê um título para o seu quiz.', 'error');
+
+      const cleaned = draftQuestions
+        .map(item => ({
+          q: item.q.trim(),
+          options: item.options.map(o => o.trim()),
+          correct: item.correct,
+          tip: (item.tip || '').trim()
+        }))
+        .filter(item => item.q && item.options.filter(Boolean).length >= 2);
+
+      if (!cleaned.length) return showToast('Adicione pelo menos 1 pergunta com 2 ou mais opções.', 'error');
+
+      for (const item of cleaned) {
+        if (!item.options[item.correct]) {
+          item.correct = item.options.findIndex(Boolean);
+        }
+      }
+
+      if (editingQuizId) {
+        const idx = customQuizzes.findIndex(q => q.id === editingQuizId);
+        if (idx !== -1) {
+          customQuizzes[idx] = { ...customQuizzes[idx], title, category, timer, description, questions: cleaned };
+        }
+        showToast('Quiz atualizado com sucesso!', 'success');
+      } else {
+        customQuizzes.unshift({
+          id: 'custom-' + Date.now(),
+          title,
+          category,
+          timer,
+          description,
+          builtin: false,
+          questions: cleaned
+        });
+        showToast('Quiz criado! Já está disponível em Explorar.', 'success');
+      }
+      switchView('explore');
+    };
+
+    window.editQuiz = (id) => {
+      const q = customQuizzes.find(item => item.id === id);
+      if (q) openBuilder(q);
+    };
+
+    window.deleteQuiz = (id) => {
+      customQuizzes = customQuizzes.filter(item => item.id !== id);
+      renderExplore();
+      showToast('Quiz removido.', 'info');
+    };
+
+    window.exportQuizJson = (id) => {
+      const q = allQuizzes().find(item => item.id === id);
+      if (!q) return;
+      const payload = JSON.stringify({
+        title: q.title,
+        category: q.category,
+        description: q.description,
+        timer: q.timer,
+        questions: q.questions
+      }, null, 2);
+
+      const ta = document.createElement('textarea');
+      ta.value = payload;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('JSON do quiz copiado! Envie para quem você quiser.', 'success');
+      } catch {
+        showToast('Não foi possível copiar automaticamente.', 'error');
+      }
+      document.body.removeChild(ta);
+    };
+
+    // Jogo
+    function stopTimer() {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+    }
+
+    window.startQuiz = (id) => {
+      const q = allQuizzes().find(item => item.id === id);
+      if (!q) return;
+      activeQuiz = q;
+      qIndex = 0;
+      score = 0;
+      switchView('play');
+      document.getElementById('playCategoryBadge').textContent = q.category;
+      document.getElementById('playQuizTitle').textContent = q.title;
+      document.getElementById('questionArea').classList.remove('hidden');
+      document.getElementById('resultArea').classList.add('hidden');
+      renderQuestion();
+    };
+
+    function renderQuestion() {
+      stopTimer();
+      answered = false;
+      const total = activeQuiz.questions.length;
+      const item = activeQuiz.questions[qIndex];
+
+      document.getElementById('progressBar').style.width = `${(qIndex / total) * 100}%`;
+      document.getElementById('questionCounter').textContent = `Pergunta ${qIndex + 1} de ${total}`;
+      document.getElementById('liveScore').textContent = `Pontos: ${score}`;
+      document.getElementById('questionText').textContent = item.q;
+      document.getElementById('explanationBox').classList.add('hidden');
+      document.getElementById('nextQuestionBtn').classList.add('hidden');
+
+      const optsEl = document.getElementById('optionsList');
+      optsEl.innerHTML = '';
+      item.options.forEach((opt, idx) => {
+        if (!opt) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn w-full text-left px-4 py-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-sm sm:text-base font-semibold text-white flex items-center gap-3';
+        btn.innerHTML = `<span class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-600 flex items-center justify-center text-xs font-extrabold text-indigo-300 shrink-0">${String.fromCharCode(65 + idx)}</span><span>${escapeHtml(opt)}</span>`;
+        btn.onclick = () => selectAnswer(idx);
+        optsEl.appendChild(btn);
+      });
+
+      const timerPill = document.getElementById('timerPill');
+      if (activeQuiz.timer > 0) {
+        timeLeft = activeQuiz.timer;
+        timerPill.textContent = `⏱ ${timeLeft}s`;
+        timerPill.classList.remove('hidden');
+        timerId = setInterval(() => {
+          timeLeft -= 1;
+          timerPill.textContent = `⏱ ${Math.max(0, timeLeft)}s`;
+          if (timeLeft <= 0) selectAnswer(-1);
+        }, 1000);
+      } else {
+        timerPill.classList.add('hidden');
+      }
+    }
+
+    function selectAnswer(chosen) {
+      if (answered) return;
+      answered = true;
+      stopTimer();
+
+      const item = activeQuiz.questions[qIndex];
+      const buttons = [...document.getElementById('optionsList').children];
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === item.correct) {
+          btn.className = 'option-btn w-full text-left px-4 py-3.5 rounded-xl bg-emerald-600/25 border-2 border-emerald-400 text-sm sm:text-base font-bold text-emerald-100 flex items-center gap-3';
+        } else if (idx === chosen) {
+          btn.className = 'option-btn w-full text-left px-4 py-3.5 rounded-xl bg-rose-600/25 border-2 border-rose-400 text-sm sm:text-base font-bold text-rose-100 flex items-center gap-3';
+        }
+      });
+
+      const exp = document.getElementById('explanationBox');
+      if (chosen === item.correct) {
+        score += 100 + (activeQuiz.timer > 0 ? timeLeft * 5 : 0);
+        exp.className = 'rounded-xl p-3.5 text-sm border bg-emerald-500/15 border-emerald-500/40 text-emerald-200';
+        exp.textContent = `✓ Correto! ${item.tip || ''}`;
+      } else {
+        exp.className = 'rounded-xl p-3.5 text-sm border bg-rose-500/15 border-rose-500/40 text-rose-200';
+        exp.textContent = `${chosen === -1 ? '⏱ Tempo esgotado!' : '✕ Ops, não foi dessa vez.'} Resposta: ${item.options[item.correct]}. ${item.tip || ''}`;
+      }
+      exp.classList.remove('hidden');
+      document.getElementById('liveScore').textContent = `Pontos: ${score}`;
+
+      const nextBtn = document.getElementById('nextQuestionBtn');
+      nextBtn.textContent = qIndex + 1 < activeQuiz.questions.length ? 'Próxima pergunta →' : 'Ver resultado';
+      nextBtn.classList.remove('hidden');
+    }
+
+    document.getElementById('nextQuestionBtn').onclick = () => {
+      qIndex += 1;
+      if (qIndex < activeQuiz.questions.length) renderQuestion();
+      else finishQuiz();
+    };
+
+    function finishQuiz() {
+      document.getElementById('progressBar').style.width = '100%';
+      document.getElementById('questionArea').classList.add('hidden');
+      document.getElementById('resultArea').classList.remove('hidden');
+      document.getElementById('resultTitle').textContent = `Quiz concluído: ${activeQuiz.title}`;
+      document.getElementById('resultSummary').textContent = `Você fez ${score} pontos em ${activeQuiz.questions.length} perguntas.`;
+    }
+
+    // Navegação & Filtros
+    document.getElementById('navExplore').onclick = () => switchView('explore');
+    document.getElementById('navCreate').onclick = () => openBuilder(null);
+    document.getElementById('cancelEditBtn').onclick = () => switchView('explore');
+    document.getElementById('exitPlayBtn').onclick = () => switchView('explore');
+    document.getElementById('backToExploreBtn').onclick = () => switchView('explore');
+    document.getElementById('retryQuizBtn').onclick = () => startQuiz(activeQuiz.id);
+    document.getElementById('searchInput').oninput = renderExplore;
+    document.getElementById('categoryFilter').onchange = renderExplore;
+    document.getElementById('sourceFilter').onchange = renderExplore;
+
+    // Importar JSON
+    const importModal = document.getElementById('importModal');
+    document.getElementById('navImport').onclick = () => importModal.classList.remove('hidden');
+    document.getElementById('closeImportBtn').onclick = () => importModal.classList.add('hidden');
+    document.getElementById('confirmImportBtn').onclick = () => {
+      try {
+        const raw = JSON.parse(document.getElementById('importJsonTextarea').value);
+        if (!raw.title || !Array.isArray(raw.questions) || !raw.questions.length) {
+          return showToast('JSON inválido: precisa ter title e questions.', 'error');
+        }
+        customQuizzes.unshift({
+          id: 'imported-' + Date.now(),
+          title: String(raw.title),
+          category: String(raw.category || 'Importado'),
+          description: String(raw.description || ''),
+          timer: Number(raw.timer) || 20,
+          builtin: false,
+          questions: raw.questions
+        });
+        importModal.classList.add('hidden');
+        document.getElementById('importJsonTextarea').value = '';
+        switchView('explore');
+        showToast('Quiz importado com sucesso!', 'success');
+      } catch {
+        showToast('Não foi possível ler o JSON.', 'error');
+      }
+    };
+
+    renderExplore();
+  </script>
+</body>
+</html>
